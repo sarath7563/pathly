@@ -6,7 +6,7 @@ import express from 'express';
 import session from 'express-session';
 import MongoStore from 'connect-mongo';
 import cors from 'cors';
-import { helmet } from 'helmet';
+import  helmet  from 'helmet';
 import mongoose from 'mongoose';
 import { rateLimit } from 'express-rate-limit';
 
