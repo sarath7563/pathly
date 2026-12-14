@@ -1,0 +1,85 @@
+/* PATHLY Stage 6 — unified product design system.
+   Presentation-only overrides: application logic and API contracts are unchanged. */
+:root {
+  --brand-ink: #211a32;
+  --brand-violet: #6554d9;
+  --brand-violet-strong: #5140c4;
+  --brand-lilac: #eeeaff;
+  --brand-border: #e8e4f0;
+  --brand-shadow: 0 12px 34px rgba(36, 25, 67, .07);
+  --brand-radius: 16px;
+}
+:root[data-theme='light'] {
+  --bg: #f7f8fc;
+  --surface: #fff;
+  --surface-2: #f4f2fa;
+  --surface-3: #ece8f5;
+  --line: #e8e5ef;
+  --line-strong: #d9d3e6;
+  --text: #24213a;
+  --muted: #625d75;
+  --dim: #77718a;
+  --primary: #6554d9;
+  --primary-soft: #6654d7;
+  --primary-deep: #5140c4;
+}
+:root[data-theme='light'] body { background: #f7f8fc; color: #24213a; }
+
+/* Shared application frame */
+.app-frame { color: var(--text); }
+.app-frame .app-sidebar { background: var(--surface); border-right: 1px solid var(--line); box-shadow: 4px 0 22px rgba(32, 24, 54, .025); }
+:root[data-theme='light'] .app-frame .sidebar-link { color: #625d75; }
+:root[data-theme='light'] .app-frame .sidebar-link > svg { color: #77718a; }
+:root[data-theme='light'] .app-frame .sidebar-link:hover { background: #f6f4fb; color: #33295b; }
+:root[data-theme='light'] .app-frame .sidebar-link.active { color: #5140c4; background: #f0edff; border-color: #e3ddff; }
+:root[data-theme='light'] .app-frame .sidebar-link.active > svg { color: #6554d9; }
+:root[data-theme='light'] .app-frame .sidebar-nudge { background: linear-gradient(145deg,#f4f1ff,#fff); border-color: #e5defb; }
+:root[data-theme='light'] .app-frame .sidebar-nudge p,
+:root[data-theme='light'] .app-frame .sidebar-user-copy b { color: #4c4662; }
+:root[data-theme='light'] .app-frame .sidebar-user-copy span { color: #77718a; }
+.app-frame .app-topbar { background: color-mix(in srgb, var(--surface) 92%, transparent); border-bottom-color: var(--line); }
+.app-frame .app-page { padding-top: clamp(28px, 3.2vw, 46px); }
+.app-frame .page-heading { margin-bottom: 28px; }
+.app-frame .page-heading h1 { color: var(--text); letter-spacing: -.045em; }
+.app-frame .page-heading p { color: var(--muted); max-width: 720px; }
+
+/* Consistent panels and cards */
+:root[data-theme='light'] .app-frame :is(.cockpit-panel,.bottom-panel,.progress-chart-panel,.streak-panel,.profile-detail-panel,.metric-tile,.metric-card,.dashboard-stat-card,.dashboard-course-card,.course-card,.roadmap-card,.test-card,.settings-card,.insight-card,.achievement-card,.challenge-card,.calendar-panel,.schedule-panel,.notes-panel,.performance-panel,.rhythm-panel,.path-card,.notification-card,.simple-course-card,.simple-empty-card) {
+  color: #29243d;
+  background: #fff;
+  border-color: #e8e5ef;
+  box-shadow: 0 5px 20px rgba(38, 28, 67, .035);
+}
+:root[data-theme='light'] .app-frame :is(.cockpit-panel,.bottom-panel,.progress-chart-panel,.streak-panel,.profile-detail-panel,.metric-tile,.metric-card,.dashboard-stat-card,.dashboard-course-card,.course-card,.roadmap-card,.test-card,.settings-card,.insight-card,.achievement-card,.challenge-card,.calendar-panel,.schedule-panel,.notes-panel,.performance-panel,.rhythm-panel,.path-card,.notification-card,.simple-course-card,.simple-empty-card) :is(h1,h2,h3,h4,b,strong) { color: #29243d; }
+:root[data-theme='light'] .app-frame :is(.cockpit-panel,.bottom-panel,.progress-chart-panel,.streak-panel,.profile-detail-panel,.metric-tile,.metric-card,.dashboard-stat-card,.dashboard-course-card,.course-card,.roadmap-card,.test-card,.settings-card,.insight-card,.achievement-card,.challenge-card,.calendar-panel,.schedule-panel,.notes-panel,.performance-panel,.rhythm-panel,.path-card,.notification-card,.simple-course-card,.simple-empty-card) :is(p,small,.muted-copy) { color: #68627a; }
+.app-frame :is(.cockpit-panel,.bottom-panel,.progress-chart-panel,.streak-panel,.profile-detail-panel,.metric-tile,.metric-card,.dashboard-stat-card,.dashboard-course-card,.course-card,.roadmap-card,.test-card,.settings-card,.insight-card,.achievement-card,.challenge-card) { border-radius: var(--brand-radius); }
+.app-frame :is(.cockpit-panel,.bottom-panel,.progress-chart-panel,.streak-panel,.profile-detail-panel,.metric-tile,.metric-card,.dashboard-stat-card,.dashboard-course-card,.course-card,.roadmap-card,.test-card,.settings-card,.insight-card,.achievement-card,.challenge-card):hover { border-color: color-mix(in srgb, var(--primary) 28%, var(--line)); }
+
+/* Readable controls and form fields */
+:root[data-theme='light'] .app-frame :is(input,select,textarea,.search-field) { color: #29243d; background: #fff; border-color: #ded9e9; }
+:root[data-theme='light'] .app-frame :is(input,select,textarea)::placeholder { color: #89839a; opacity: 1; }
+:root[data-theme='light'] .app-frame :is(input,select,textarea):focus { border-color: #8171e6; box-shadow: 0 0 0 3px rgba(101,84,217,.12); outline: 0; }
+.app-frame .button-primary { background: linear-gradient(135deg,#7162e6,#5848cc); box-shadow: 0 7px 18px rgba(91,72,204,.2); }
+.app-frame .button-primary:hover:not(:disabled) { background: linear-gradient(135deg,#6253d8,#4d3dbb); }
+:root[data-theme='light'] .app-frame .button-outline { color: #51496a; background: #fff; border-color: #ded9e9; }
+:root[data-theme='light'] .app-frame .button-quiet { color: #625d75; }
+
+/* Public landing page: stronger legibility without changing its visual identity */
+.landing { color: #24213a; }
+.landing :is(.landing-links a,.landing-nav a,.hero-copy p,.hero-description,.section-copy,.feature-card p,.footer-main a,.footer-text-button) { text-shadow: none; }
+.landing :is(.hero-copy p,.hero-description,.section-copy) { color: #5f5a73; }
+.landing :is(.landing-links a,.landing-nav .nav-link) { color: #5e5873; }
+.landing :is(.landing-links a:hover,.landing-nav .nav-link:hover) { color: #5140c4; }
+.landing :is(.hero-copy h1,.section-heading h2,.cta-copy h2) { color: #24213a; }
+.landing :is(.hero-visual,.hero-preview,.preview-window,.product-preview) { filter: none; opacity: 1; }
+.landing :is(.hero-visual,.hero-preview,.preview-window,.product-preview) :is(p,span,small) { text-shadow: none; }
+
+/* Better keyboard and touch affordances */
+.app-frame :is(button,a,[role='button']) { -webkit-tap-highlight-color: transparent; }
+.app-frame :is(button,a,[role='button']):focus-visible { outline: 3px solid rgba(112,96,225,.55); outline-offset: 3px; }
+@media (max-width: 760px) {
+  .app-frame .app-page { padding: 24px 16px 44px; }
+  .app-frame .page-heading { gap: 12px; }
+  .app-frame .page-heading h1 { font-size: clamp(25px,7vw,32px); }
+  .app-frame :is(.cockpit-panel,.bottom-panel,.progress-chart-panel,.streak-panel,.profile-detail-panel,.metric-tile,.metric-card,.dashboard-stat-card,.dashboard-course-card,.course-card,.roadmap-card,.test-card,.settings-card,.insight-card,.achievement-card,.challenge-card) { border-radius: 14px; }
+}
