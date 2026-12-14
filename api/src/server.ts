@@ -6,9 +6,13 @@ import express from 'express';
 import session from 'express-session';
 import MongoStore from 'connect-mongo';
 import cors from 'cors';
-import  helmet  from 'helmet';
+import  helmetModule  from 'helmet';
 import mongoose from 'mongoose';
 import { rateLimit } from 'express-rate-limit';
+
+const helmetMiddleware = helmetModule as unknown as (
+  options?: object
+) => import('express').RequestHandler;
 
 dotenv.config({ path: resolve(dirname(fileURLToPath(import.meta.url)), '../../.env') });
 
@@ -26,7 +30,7 @@ if (!process.env.MONGODB_URI) {
 const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
-app.use(helmet({
+app.use(helmetMiddleware({
   crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
   contentSecurityPolicy: process.env.NODE_ENV === 'production' ? undefined : false
 }));
