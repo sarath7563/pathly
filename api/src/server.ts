@@ -103,11 +103,11 @@ async function start() {
     rolling: true,
     saveUninitialized: false,
     cookie: {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production',
-      maxAge: 30 * 24 * 60 * 60 * 1000
-    }
+  httpOnly: true,
+  sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+  secure: process.env.NODE_ENV === 'production',
+  maxAge: 30 * 24 * 60 * 60 * 1000
+}
   }));
   app.get('/api/health', (_req, res) => {
     res.status(mongoose.connection.readyState === 1 ? 200 : 503).json({
