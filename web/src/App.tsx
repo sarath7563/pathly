@@ -1,8 +1,8 @@
-import { lazy, Suspense, useEffect, useState, createContext, useContext, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, createContext, useContext, type FormEvent } from 'react';
 import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
-  ArrowDown, ArrowLeft, ArrowRight, Bell, BookOpen, Check, ChevronDown, Compass, BriefcaseBusiness,
+  ArrowDown, ArrowLeft, ArrowRight, Bell, BookOpen, Check, ChevronDown, Compass,
   LayoutDashboard, LogOut, Menu, MessageCircle, Route as RouteIcon,
   Sparkles, Target, X, CalendarDays, ChartNoAxesCombined, Settings, UserRound, ClipboardCheck
 } from 'lucide-react';
@@ -25,18 +25,18 @@ const NotificationCenter = lazy(() => import('./pages').then((pages) => ({ defau
 const OverviewPage = lazy(() => import('./pages').then((pages) => ({ default: pages.OverviewPage })));
 const ProfilePage = lazy(() => import('./pages').then((pages) => ({ default: pages.ProfilePage })));
 const ProgressPage = lazy(() => import('./pages').then((pages) => ({ default: pages.ProgressPage })));
-const CareerMentorPage = lazy(() => import('./pages').then((pages) => ({ default: pages.CareerMentorPage })));
-const MockInterviewPage = lazy(() => import('./pages').then((pages) => ({ default: pages.MockInterviewPage })));
-const ResumeAnalyzerPage = lazy(() => import('./pages').then((pages) => ({ default: pages.ResumeAnalyzerPage })));
-const JobTrackerPage = lazy(() => import('./JobTrackerPage'));
-const JobMatcherPage = lazy(() => import('./JobMatcherPage'));
-const CareerDevelopmentPlannerPage = lazy(() => import('./CareerDevelopmentPlannerPage'));
-const LearningRecommendationsPage = lazy(() => import('./LearningRecommendationsPage'));
 const RoadmapDetailPage = lazy(() => import('./pages').then((pages) => ({ default: pages.RoadmapDetailPage })));
 const RoadmapsPage = lazy(() => import('./pages').then((pages) => ({ default: pages.RoadmapsPage })));
 const SchedulePage = lazy(() => import('./pages').then((pages) => ({ default: pages.SchedulePage })));
 const SettingsPage = lazy(() => import('./pages').then((pages) => ({ default: pages.SettingsPage })));
 const TestsPage = lazy(() => import('./pages').then((pages) => ({ default: pages.TestsPage })));
+const JobsPage = lazy(() => import('./pages').then((pages) => ({ default: pages.JobsPage })));
+const InterviewsPage = lazy(() => import('./pages').then((pages) => ({ default: pages.InterviewsPage })));
+const LearningStudioPage = lazy(() => import('./pages').then((pages) => ({ default: pages.LearningStudioPage })));
+const JobTrackerPage = lazy(() => import('./JobTrackerPage'));
+const JobMatcherPage = lazy(() => import('./JobMatcherPage'));
+const CareerDevelopmentPlannerPage = lazy(() => import('./CareerDevelopmentPlannerPage'));
+const LearningRecommendationsPage = lazy(() => import('./LearningRecommendationsPage'));
 
 export type AppUser = {
   _id: string;
@@ -55,21 +55,99 @@ const navItems = [
   { to: '/app/chat', label: 'Roadmap creator', icon: MessageCircle },
   { to: '/app/roadmaps', label: 'Roadmaps', icon: RouteIcon },
   { to: '/app/courses', label: 'Courses', icon: BookOpen },
+  { to: '/app/learn', label: 'Learning studio', icon: Sparkles },
+  { to: '/app/jobs', label: 'Find jobs', icon: Target },
+  { to: '/app/interviews', label: 'Mock interviews', icon: MessageCircle },
+  { to: '/app/job-tracker', label: 'Job tracker', icon: Target },
+  { to: '/app/job-matcher', label: 'Job matcher', icon: Compass },
+  { to: '/app/career-planner', label: 'Career planner', icon: ChartNoAxesCombined },
+  { to: '/app/learning-recommendations', label: 'Learning recommendations', icon: BookOpen },
   { to: '/app/timetable', label: 'Timetable', icon: CalendarDays },
   { to: '/app/progress', label: 'Progress', icon: ChartNoAxesCombined },
-  { to: '/app/career-mentor', label: 'AI Career Mentor', icon: Sparkles },
-  { to: '/app/mock-interview', label: 'Mock Interview', icon: ClipboardCheck },
-  { to: '/app/resume-analyzer', label: 'Resume Analyzer', icon: ClipboardCheck },
-  { to: '/app/jobs', label: 'Job Tracker', icon: BriefcaseBusiness },
-  { to: '/app/job-matcher', label: 'AI Job Matcher', icon: Target },
-  { to: '/app/career-planner', label: 'Career Development Planner', icon: Compass },
-  { to: '/app/learning-recommendations', label: 'Learning Recommendations', icon: BookOpen },
   { to: '/app/tests', label: 'Tests', icon: ClipboardCheck },
   { to: '/app/settings', label: 'Settings', icon: Settings },
   { to: '/app/profile', label: 'Profile', icon: UserRound }
 ];
 
 type SessionResponse = { authenticated: boolean; googleConfigured: boolean; user?: AppUser };
+
+function CursorOrb() {
+  const orb = useRef<HTMLDivElement>(null);
+  const trail = useRef<HTMLDivElement>(null);
+  const particles = useRef<Array<HTMLSpanElement | null>>([]);
+  const reduceMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (reduceMotion || window.matchMedia('(pointer: coarse)').matches) return;
+    let frame = 0;
+    let x = window.innerWidth / 2, y = window.innerHeight / 2;
+    let targetX = x, targetY = y;
+    let scale = 1, targetScale = 1;
+    const positions = Array.from({ length: 3 }, () => ({ x, y }));
+
+    const animate = () => {
+      frame = 0;
+      x += (targetX - x) * 0.14;
+      y += (targetY - y) * 0.14;
+      scale += (targetScale - scale) * 0.16;
+      let needsFrame =
+        Math.abs(targetX - x) > 0.1 ||
+        Math.abs(targetY - y) > 0.1 ||
+        Math.abs(targetScale - scale) > 0.01;
+
+      if (orb.current) orb.current.style.transform = `translate3d(${x - 12}px, ${y - 12}px, 0) scale(${scale})`;
+      if (trail.current) trail.current.style.transform = `translate3d(${x - 34}px, ${y - 34}px, 0)`;
+
+      positions.forEach((point, index) => {
+        const previous = index === 0 ? { x, y } : positions[index - 1];
+        const deltaX = previous.x - point.x;
+        const deltaY = previous.y - point.y;
+        if (Math.abs(deltaX) > 0.1 || Math.abs(deltaY) > 0.1) needsFrame = true;
+        point.x += deltaX * (index === 0 ? 0.2 : 0.14);
+        point.y += deltaY * (index === 0 ? 0.2 : 0.14);
+        const particle = particles.current[index];
+        if (particle) particle.style.transform = `translate3d(${point.x - 3}px, ${point.y - 3}px, 0) scale(${scale * (1 - index * 0.15)})`;
+      });
+
+      if (needsFrame) frame = requestAnimationFrame(animate);
+    };
+
+    const scheduleAnimation = () => {
+      if (!frame) frame = requestAnimationFrame(animate);
+    };
+
+    const move = (event: PointerEvent) => {
+      targetX = event.clientX;
+      targetY = event.clientY;
+      targetScale = event.target instanceof Element && Boolean(event.target.closest('button,a,input,select,textarea,.interactive')) ? 1.6 : 1;
+      scheduleAnimation();
+    };
+
+    window.addEventListener('pointermove', move, { passive: true });
+    return () => {
+      window.removeEventListener('pointermove', move);
+      cancelAnimationFrame(frame);
+    };
+  }, [reduceMotion]);
+
+  if (reduceMotion) return null;
+  return (
+    <>
+      <div className="cursor-trail" ref={trail} aria-hidden="true" />
+      {[0, 1, 2].map((index) => (
+        <span
+          className={`cursor-particle particle-${index}`}
+          ref={(element) => {
+            particles.current[index] = element;
+          }}
+          aria-hidden="true"
+          key={index}
+        />
+      ))}
+      <div className="cursor-orb" ref={orb} aria-hidden="true" />
+    </>
+  );
+}
 
 function Brand({
   compact = false,
@@ -149,6 +227,7 @@ function LandingPage() {
 
   return (
     <main className="landing">
+      <CursorOrb />
       <AmbientParticles count={18} />
       <div className="landing-glow glow-a" aria-hidden="true" />
       <div className="landing-glow glow-b" aria-hidden="true" />
@@ -195,7 +274,7 @@ function LandingPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.65, duration: 0.55, ease: pathlyEase }}
           >
-            PATHLY turns “someday” into a sequence of real, manageable steps—then makes it easier to keep going.
+            PATHLY turns â€œsomedayâ€ into a sequence of real, manageable stepsâ€”then makes it easier to keep going.
           </motion.p>
           <motion.div
             className="hero-actions"
@@ -225,7 +304,7 @@ function LandingPage() {
               <strong>A clearer next step.</strong>
               <br />A path shaped around you.
             </p>
-            <span className="proof-star">✳</span>
+            <span className="proof-star">âœ³</span>
           </motion.div>
         </div>
 
@@ -283,7 +362,7 @@ function LandingPage() {
                   </h3>
                 </div>
                 <div className="preview-streak">
-                  <span className="streak-icon">✦</span>
+                  <span className="streak-icon">âœ¦</span>
                   <b>3</b>
                   <small>DAY STREAK</small>
                 </div>
@@ -353,7 +432,7 @@ function LandingPage() {
                     <BookOpen size={15} />
                   </span>
                   <div>
-                    <small>UP NEXT · 25 MIN</small>
+                    <small>UP NEXT Â· 25 MIN</small>
                     <b>Functions &amp; loops</b>
                   </div>
                   <ArrowRight size={15} />
@@ -407,8 +486,8 @@ function LandingPage() {
             </motion.div>
           </FloatingElement>
 
-          <div className="hero-spark spark-a">✳</div>
-          <div className="hero-spark spark-b">✦</div>
+          <div className="hero-spark spark-a">âœ³</div>
+          <div className="hero-spark spark-b">âœ¦</div>
         </motion.div>
 
         <div className="hero-side-caption">YOUR FUTURE IS A SERIES OF SMALL, GOOD DAYS.</div>
@@ -427,7 +506,7 @@ function LandingPage() {
           ].map((text, i) => (
             <span key={i}>
               {text}
-              <i>✳</i>
+              <i>âœ³</i>
             </span>
           ))}
         </div>
@@ -442,7 +521,7 @@ function LandingPage() {
             <span>person you are.</span>
           </h2>
           <p>
-            Your experience, time, and learning style matter. We start there—not at the beginning of a generic course catalogue.
+            Your experience, time, and learning style matter. We start thereâ€”not at the beginning of a generic course catalogue.
           </p>
         </motion.div>
 
@@ -454,9 +533,9 @@ function LandingPage() {
               person you are.
             </h3>
             <p>
-              Your experience, time, and learning style matter. We start there—not at the beginning of a generic course catalogue.
+              Your experience, time, and learning style matter. We start thereâ€”not at the beginning of a generic course catalogue.
             </p>
-            <span className="handwritten-mark">your pace ↗</span>
+            <span className="handwritten-mark">your pace â†—</span>
           </Reveal>
 
           {/* Central Orbital Visualization */}
@@ -568,7 +647,7 @@ function LandingPage() {
             <span className="feature-icon">
               <RouteIcon size={19} />
             </span>
-            <span className="feature-index">01 — FIND YOUR WAY</span>
+            <span className="feature-index">01 â€” FIND YOUR WAY</span>
             <h3>
               A roadmap made<br />around your goal.
             </h3>
@@ -580,7 +659,7 @@ function LandingPage() {
               <i />
               <i />
               <i />
-              <span>your goal → your path</span>
+              <span>your goal â†’ your path</span>
             </div>
           </article>
 
@@ -588,7 +667,7 @@ function LandingPage() {
             <span className="feature-icon mint-feature">
               <Sparkles size={19} />
             </span>
-            <span className="feature-index">02 — ASK WITHOUT HESITATION</span>
+            <span className="feature-index">02 â€” ASK WITHOUT HESITATION</span>
             <h3>
               A tutor that knows<br />what you're learning.
             </h3>
@@ -600,7 +679,7 @@ function LandingPage() {
                 <Sparkles size={13} />
               </span>
               <span>Could you explain that another way?</span>
-              <i>↗</i>
+              <i>â†—</i>
             </div>
           </article>
 
@@ -608,7 +687,7 @@ function LandingPage() {
             <span className="feature-icon pink-feature">
               <CalendarDays size={19} />
             </span>
-            <span className="feature-index">03 — MAKE SPACE FOR IT</span>
+            <span className="feature-index">03 â€” MAKE SPACE FOR IT</span>
             <h3>
               Study plans that<br />respect your time.
             </h3>
@@ -638,12 +717,12 @@ function LandingPage() {
             <span className="feature-icon gold-feature">
               <ChartNoAxesCombined size={19} />
             </span>
-            <span className="feature-index">04 — SEE WHAT'S CHANGING</span>
+            <span className="feature-index">04 â€” SEE WHAT'S CHANGING</span>
             <h3>
               Real progress,<br />not made-up numbers.
             </h3>
             <p>
-              Your learning history, completed topics, study time, and test attempts make the picture—no filler stats.
+              Your learning history, completed topics, study time, and test attempts make the pictureâ€”no filler stats.
             </p>
             <div className="tiny-bars" aria-hidden="true">
               {[22, 43, 35, 67, 50, 81, 60, 100].map((n, i) => (
@@ -663,12 +742,12 @@ function LandingPage() {
       {/* Inspiring Quote Section */}
       <section className="quote-section">
         <motion.div {...reveal} className="quote-inner">
-          <span className="quote-mark">“</span>
+          <span className="quote-mark">â€œ</span>
           <blockquote>
             I don't need to have the whole future figured out. I just need to know what to do next.
           </blockquote>
           <span className="quote-note">A thought worth keeping close.</span>
-          <div className="quote-scribble">✳</div>
+          <div className="quote-scribble">âœ³</div>
         </motion.div>
       </section>
 
@@ -713,14 +792,14 @@ function LandingPage() {
               <span className="tiny-avatar">A</span>
             </div>
             <h3>
-              Welcome back, Alex <span>✦</span>
+              Welcome back, Alex <span>âœ¦</span>
             </h3>
             <p>Take today one step at a time.</p>
             <div className="workspace-banner">
               <div>
                 <small>YOUR CURRENT PATH</small>
                 <b>Machine learning engineer</b>
-                <span>Phase 2 · Data foundations</span>
+                <span>Phase 2 Â· Data foundations</span>
               </div>
               <div className="workspace-progress-ring">
                 32<small>%</small>
@@ -730,7 +809,7 @@ function LandingPage() {
               <div>
                 <small>CONTINUE LEARNING</small>
                 <b>Python for data work</b>
-                <span>Functions &amp; loops · 25 min</span>
+                <span>Functions &amp; loops Â· 25 min</span>
                 <div className="workspace-bar">
                   <i />
                 </div>
@@ -761,18 +840,18 @@ function LandingPage() {
               <span>on every person.</span>
             </h2>
           </div>
-          <span className="demo-label">ILLUSTRATIVE DEMO VOICES · NOT REAL TESTIMONIALS</span>
+          <span className="demo-label">ILLUSTRATIVE DEMO VOICES Â· NOT REAL TESTIMONIALS</span>
         </motion.div>
         <div className="testimonial-grid">
           {[
             [
-              '“',
+              'â€œ',
               'It helped me turn a vague goal into a week I could actually follow.',
               'A learner finding their rhythm',
               'voice 01'
             ],
             [
-              '“',
+              'â€œ',
               'Having the course and the questions in one place made it easier to keep showing up.',
               'A learner building new skills',
               'voice 02'
@@ -803,7 +882,7 @@ function LandingPage() {
             <span>you might wonder.</span>
           </h2>
           <p>Learning something new can feel like a lot. Let's make the first part easier.</p>
-          <span className="faq-doodle">↘</span>
+          <span className="faq-doodle">â†˜</span>
         </motion.div>
         <div className="faq-list">
           {[
@@ -909,7 +988,7 @@ function LandingPage() {
           </div>
         </div>
         <div className="footer-bottom">
-          <span>© 2026 PATHLY · A more human way to find your next step.</span>
+          <span>Â© 2026 PATHLY Â· A more human way to find your next step.</span>
           <span>Built for learning, not for guarantees.</span>
         </div>
       </footer>
@@ -1073,7 +1152,7 @@ function Onboarding({ onComplete }: { onComplete: () => void }) {
         </label>
         {error && <p className="error-text">{error}</p>}
         <button className="button button-primary button-large onboarding-submit glow-cta" disabled={saving}>
-          {saving ? 'Saving your preferences…' : 'Enter my learning space'} <ArrowRight size={17} />
+          {saving ? 'Saving your preferencesâ€¦' : 'Enter my learning space'} <ArrowRight size={17} />
         </button>
       </motion.form>
     </main>
@@ -1210,14 +1289,14 @@ function AppShell({ user, onSignOut }: { user: AppUser; onSignOut: () => void })
               </div>
             </div>
             {notificationsOpen && (
-              <Suspense fallback={<div className="loading-panel" role="status">Loading notifications…</div>}>
+              <Suspense fallback={<div className="loading-panel" role="status">Loading notificationsâ€¦</div>}>
                 <NotificationCenter onClose={() => setNotificationsOpen(false)} />
               </Suspense>
             )}
           </header>
 
           <div className="app-page">
-            <Suspense fallback={<div className="loading-panel" role="status">Loading your learning…</div>}>
+            <Suspense fallback={<div className="loading-panel" role="status">Loading your learningâ€¦</div>}>
               <AnimatePresence>
                 <PageTransition key={location.pathname} pageKey={location.pathname}>
                   <Outlet />
@@ -1277,7 +1356,7 @@ function ProtectedApp() {
       <div className="full-loading">
         <Brand compact size="large" to={null} hover={false} />
         <div className="loader-orbit" />
-        <span>Finding your learning space…</span>
+        <span>Finding your learning spaceâ€¦</span>
       </div>
     );
 
@@ -1327,15 +1406,15 @@ function ProtectedApp() {
         <Route path="roadmaps/:id" element={<RoadmapDetailPage />} />
         <Route path="courses" element={<CoursesPage />} />
         <Route path="courses/:id" element={<CoursePage />} />
-        <Route path="timetable" element={<SchedulePage />} />
-        <Route path="progress" element={<ProgressPage />} />
-        <Route path="career-mentor" element={<CareerMentorPage />} />
-        <Route path="mock-interview" element={<MockInterviewPage />} />
-        <Route path="resume-analyzer" element={<ResumeAnalyzerPage />} />
-        <Route path="jobs" element={<JobTrackerPage />} />
+        <Route path="learn" element={<LearningStudioPage />} />
+        <Route path="jobs" element={<JobsPage />} />
+        <Route path="interviews" element={<InterviewsPage />} />
+        <Route path="job-tracker" element={<JobTrackerPage />} />
         <Route path="job-matcher" element={<JobMatcherPage />} />
         <Route path="career-planner" element={<CareerDevelopmentPlannerPage />} />
         <Route path="learning-recommendations" element={<LearningRecommendationsPage />} />
+        <Route path="timetable" element={<SchedulePage />} />
+        <Route path="progress" element={<ProgressPage />} />
         <Route path="progress/courses/:id" element={<CourseProgressPage />} />
         <Route path="tests" element={<TestsPage />} />
         <Route path="settings" element={<SettingsPage />} />
@@ -1346,10 +1425,25 @@ function ProtectedApp() {
   );
 }
 
+function ReturningUserHome() {
+  const [checking, setChecking] = useState(true);
+  const [authenticated, setAuthenticated] = useState(false);
+  useEffect(() => {
+    let active = true;
+    api<SessionResponse>('/auth/session')
+      .then((session) => { if (active) { setAuthenticated(session.authenticated); setChecking(false); } })
+      .catch(() => { if (active) { setAuthenticated(false); setChecking(false); } });
+    return () => { active = false; };
+  }, []);
+  if (checking) return <div className="full-loading" role="status"><Brand compact size="large" to={null} hover={false} /><div className="loader-orbit" /><span>Restoring your learning spaceâ€¦</span></div>;
+  if (authenticated) return <Navigate to="/app" replace />;
+  return <LandingPage />;
+}
+
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<LandingPage />} />
+      <Route path="/" element={<ReturningUserHome />} />
       <Route path="/app/*" element={<ProtectedApp />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

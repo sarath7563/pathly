@@ -1355,6 +1355,61 @@ router.delete('/chat/roadmap-creator/:id/draft', asyncRoute(async (req, res) => 
   res.json({ conversation });
 }));
 
+router.post('/interviews/start', asyncRoute(async (req, res) => {
+  const input = parse(z.object({
+    role: z.string().trim().min(2).max(100),
+    category: z.string().trim().min(2).max(80),
+    level: z.enum(['Beginner', 'Intermediate', 'Advanced']).default('Beginner'),
+    company: z.string().trim().max(100).default('General practice'),
+    questionLimit: z.number().int().min(5).max(15).default(10)
+  }).strict(), req.body);
+  const companyContext = input.company === 'General practice'
+    ? 'Use broadly applicable industry interview standards.'
+    : `Tailor the style and subject matter to a candidate preparing for ${input.company}. Use commonly known public interview themes only; do not claim access to confidential or current company question banks.`;
+  const prompt = `Act as a realistic, supportive technical interviewer. Create the first question for a ${input.level} candidate interviewing for ${input.role}. Interview category: ${input.category}. ${companyContext} Ask exactly one clear, practical question. Do not include an answer or evaluation.`;
+  const question = await generateText(prompt);
+  const conversation = await Conversation.create({
+    owner: req.userId, kind: 'interview', title: `${input.role} · ${input.category}${input.company === 'General practice' ? '' : ` · ${input.company}`}`,
+    answers: { role: input.role, category: input.category, level: input.level, company: input.company, questionLimit: input.questionLimit, questionNumber: 1 },
+    messages: [{ role: 'assistant', text: question, createdAt: new Date() }]
+  });
+  res.status(201).json({ interviewId: conversation._id, question, questionNumber: 1 });
+}));
+
+router.post('/interviews/:id/answer', asyncRoute(async (req, res) => {
+  const input = parse(z.object({ answer: z.string().trim().min(1).max(6000) }).strict(), req.body);
+  const interview = await Conversation.findOne({ _id: objectId(routeParam(req, 'id')), owner: req.userId, kind: 'interview', deletedAt: null });
+  if (!interview) throw new HttpError(404, 'Interview session not found.');
+  const answers = interview.answers as Record<string, any>;
+  const messages = interview.messages as Array<{ role: string; text: string; createdAt: Date }>;
+  const previousQuestion = [...messages].reverse().find((message) => message.role === 'assistant')?.text ?? '';
+  messages.push({ role: 'user', text: input.answer, createdAt: new Date() } as any);
+  const questionNumber = Number(answers.questionNumber ?? 1);
+  const isComplete = questionNumber >= Number(answers.questionLimit ?? 10);
+  const companyContext = answers.company && answers.company !== 'General practice'
+    ? `The candidate is preparing for ${answers.company}. Keep the evaluation relevant to publicly known role expectations, without claiming access to confidential company materials.`
+    : 'Use broadly applicable industry expectations.';
+  const prompt = `You are conducting a ${answers.level} ${answers.category} interview for ${answers.role}. ${companyContext} The candidate has answered question ${questionNumber}: ${previousQuestion}\nCandidate answer: ${input.answer}\nGive concise, constructive feedback in 2-4 bullet points, identify one thing done well and one improvement.${isComplete ? ' This was the final question. Do not ask another question. End with one short overall encouragement.' : ' Then ask exactly one next interview question appropriate for this role and level.'} Format exactly:\nFEEDBACK:\n...\nNEXT QUESTION:\n${isComplete ? 'INTERVIEW_COMPLETE' : '...'}`;
+  const response = await generateText(prompt);
+  messages.push({ role: 'assistant', text: response, createdAt: new Date() } as any);
+  answers.questionNumber = questionNumber + 1;
+  answers.completed = isComplete;
+  interview.answers = answers;
+  interview.messages = messages as any;
+  await interview.save();
+  const split = response.split(/NEXT QUESTION:/i);
+  const nextQuestion = split[1]?.trim() ?? '';
+  res.json({ feedback: split[0]?.replace(/^FEEDBACK:/i, '').trim() ?? response, nextQuestion: isComplete ? '' : nextQuestion, questionNumber: questionNumber + 1, isComplete });
+}));
+
+router.get('/interviews/history', asyncRoute(async (req, res) => {
+  const interviews = await Conversation.find({ owner: req.userId, kind: 'interview', deletedAt: null })
+    .select('title answers createdAt updatedAt messages').sort({ updatedAt: -1 }).limit(20).lean();
+  res.json({ interviews: interviews.map((item: any) => ({ id: item._id, title: item.title, role: item.answers?.role, category: item.answers?.category, level: item.answers?.level, company: item.answers?.company, completed: Boolean(item.answers?.completed), questionCount: (item.messages ?? []).filter((message: any) => message.role === 'user').length, updatedAt: item.updatedAt })) });
+}));
+
+
+
 router.get('/chat/history', asyncRoute(async (req, res) => {
   const kind = req.query.kind === 'tutor' ? 'tutor' : 'roadmap';
   const contextId = typeof req.query.contextId === 'string' ? objectId(req.query.contextId) : undefined;

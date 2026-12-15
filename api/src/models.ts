@@ -60,7 +60,7 @@ const conversationRequestSchema = new Schema({
 
 const conversationSchema = new Schema({
   owner: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
-  kind: { type: String, enum: ['roadmap', 'tutor'], required: true },
+  kind: { type: String, enum: ['roadmap', 'tutor', 'interview'], required: true },
   contextId: { type: Schema.Types.ObjectId, default: null },
   title: { type: String, default: 'New conversation', maxlength: 120 },
   answers: { type: Schema.Types.Mixed, default: {} },
