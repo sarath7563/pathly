@@ -6,13 +6,9 @@ import express from 'express';
 import session from 'express-session';
 import MongoStore from 'connect-mongo';
 import cors from 'cors';
-import  helmetModule  from 'helmet';
+import helmet from 'helmet';
 import mongoose from 'mongoose';
-import { rateLimit } from 'express-rate-limit';
-
-const helmetMiddleware = helmetModule as unknown as (
-  options?: object
-) => import('express').RequestHandler;
+import rateLimit from 'express-rate-limit';
 
 dotenv.config({ path: resolve(dirname(fileURLToPath(import.meta.url)), '../../.env') });
 
@@ -30,7 +26,7 @@ if (!process.env.MONGODB_URI) {
 const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
-app.use(helmetMiddleware({
+app.use(helmet({
   crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
   contentSecurityPolicy: process.env.NODE_ENV === 'production' ? undefined : false
 }));
@@ -103,11 +99,11 @@ async function start() {
     rolling: true,
     saveUninitialized: false,
     cookie: {
-  httpOnly: true,
-  sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
-  secure: process.env.NODE_ENV === 'production',
-  maxAge: 30 * 24 * 60 * 60 * 1000
-}
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: 30 * 24 * 60 * 60 * 1000
+    }
   }));
   app.get('/api/health', (_req, res) => {
     res.status(mongoose.connection.readyState === 1 ? 200 : 503).json({

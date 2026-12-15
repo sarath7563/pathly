@@ -4,18 +4,17 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion } from 'framer-motion';
 import { AnimatedCounter, AnimatedProgress, FadeSwap, pathlyEase } from './motion';
 import {
-  ArrowLeft, ArrowRight, Award, Bell, BookOpen, CalendarDays, ClipboardCheck,
+  ArrowDown, ArrowLeft, ArrowRight, Award, Bell, BookOpen, CalendarDays,
   Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock3, Compass,
   Flame, Lightbulb, LoaderCircle, LockKeyhole, MessageCircle, MoreHorizontal,
   Pencil, Plus, RefreshCw, Route as RouteIcon, Search, Send, Sparkles, Target, Trash2,
   X, ChartNoAxesCombined, CircleHelp, CircleCheckBig, Bookmark, BookmarkCheck,
-  Mic, Paperclip, AlertTriangle, FileText, UploadCloud
+  Mic, Paperclip, AlertTriangle
 } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ApiError, api, post, put } from './api';
 import { useAppUser } from './App';
 import { WindingRoadmap } from './WindingRoadmap';
-import CareerRoleSuggestions from './CareerRoleSuggestions';
 
 type Topic = {
   id: string;
@@ -276,7 +275,7 @@ export function RoadmapRouteMap({ phases, completedTopicIds = [], progress, anim
         const isComplete = topics.length > 0 && done === topics.length;
         return <g className={`route-map-node ${isComplete ? 'route-node-complete' : ''}`} key={phase.id} transform={`translate(${point.x} ${point.y})`}>
           <circle r="13" />
-          <text y="3.5">{isComplete ? '✓' : String(index + 1).padStart(2, '0')}</text>
+          <text y="3.5">{isComplete ? '?' : String(index + 1).padStart(2, '0')}</text>
         </g>;
       })}
       <motion.circle className="route-map-head" r="7" cx={headX} cy={headY} />
@@ -762,11 +761,6 @@ export function RoadmapDetailPage() {
   if (remote.error) return <div className="page-content"><InlineError error={remote.error} onRetry={remote.reload} /></div>;
   if (!detail || !roadmap) return null;
   const topics = roadmap.phases.flatMap((phase) => phase.modules.flatMap((module) => module.topics));
-  const completedIds = detail.completedTopicIds ?? [];
-  const completedCount = topics.filter((topic) => completedIds.includes(topic.id)).length;
-  const nextTopic = topics.find((topic) => !completedIds.includes(topic.id));
-  const firstIncompletePhase = roadmap.phases.find((phase) => phase.modules.some((module) => module.topics.some((topic) => !completedIds.includes(topic.id))));
-  const effectiveActivePhaseId = activePhaseId || firstIncompletePhase?.id || roadmap.phases[0]?.id || '';
   const selectPhase = (phase: Phase) => {
     setActivePhaseId(phase.id);
     setCollapsedPhases((items) => items.filter((item) => item !== phase.id));
@@ -777,19 +771,11 @@ export function RoadmapDetailPage() {
     <div className="roadmap-strategy-panel"><span className="strategy-icon"><Lightbulb size={17} /></span><div><span className="panel-overline">YOUR LEARNING STRATEGY</span><p>{roadmap.learningStrategy}</p></div></div>
     {roadmap.assumptions.length > 0 && <details className="assumptions-panel"><summary>Assumptions to keep in mind <ChevronDown size={15} /></summary><ul>{roadmap.assumptions.map((item) => <li key={item}>{item}</li>)}</ul><small>AI-generated resources and suggested timelines should be reviewed for your needs.</small></details>}
     <div className="roadmap-detail-intro"><div><span className="eyebrow">YOUR LEARNING PATH</span><h2>Built to unfold, one milestone at a time.</h2></div><span>{roadmap.phases.length} phases · {roadmap.phases.reduce((count, phase) => count + phase.modules.length, 0)} modules</span></div>
-    <div className="roadmap-journey-toolbar">
-      <div className="journey-toolbar-status"><span className="journey-status-dot" /><span>{nextTopic ? 'Your next step is ready' : 'Learning path completed'}</span><small>{completedCount} of {topics.length} topics completed</small></div>
-      <div className="journey-toolbar-actions">
-        <button type="button" className="button button-outline" onClick={() => setCollapsedPhases([])} disabled={!collapsedPhases.length}>Expand all</button>
-        <button type="button" className="button button-outline" onClick={() => setCollapsedPhases(roadmap.phases.map((phase) => phase.id))} disabled={collapsedPhases.length === roadmap.phases.length}>Collapse all</button>
-        {nextTopic && detail.courseId && <button type="button" className="button button-primary" onClick={() => navigate(`/app/courses/${detail.courseId}?topic=${encodeURIComponent(nextTopic.id)}`)}>Continue learning <ArrowRight size={14} /></button>}
-      </div>
-    </div>
     <RoadmapJourney
       phases={roadmap.phases}
       completedTopicIds={detail.completedTopicIds}
       progress={detail.progress}
-      activePhaseId={effectiveActivePhaseId}
+      activePhaseId={activePhaseId}
       collapsedPhases={collapsedPhases}
       onSelectPhase={selectPhase}
       onTogglePhase={(phaseId) => setCollapsedPhases((items) => items.includes(phaseId) ? items.filter((item) => item !== phaseId) : [...items, phaseId])}
@@ -1002,7 +988,6 @@ export function CoursePage() {
   const [expandingOutline, setExpandingOutline] = useState(false);
   const [expandError, setExpandError] = useState('');
   const [expandMessage, setExpandMessage] = useState('');
-  const [readingProgress, setReadingProgress] = useState(0);
   const roadmap: Roadmap | undefined = remote.data?.roadmap;
   const course: Course | undefined = remote.data?.course;
   const topics = useMemo(() => roadmap?.phases.flatMap((phase) => phase.modules.flatMap((module) => module.topics)) ?? [], [roadmap]);
@@ -1019,21 +1004,6 @@ export function CoursePage() {
     const topicId = searchParams.get('topic');
     if (topicId && topics.some((topic) => topic.id === topicId)) setSelectedId(topicId);
   }, [searchParams, topics]);
-  useEffect(() => {
-    const updateReadingProgress = () => {
-      const root = document.documentElement;
-      const scrollable = root.scrollHeight - window.innerHeight;
-      const nextProgress = scrollable <= 0 ? 100 : Math.round((window.scrollY / scrollable) * 100);
-      setReadingProgress(Math.max(0, Math.min(100, nextProgress)));
-    };
-    updateReadingProgress();
-    window.addEventListener('scroll', updateReadingProgress, { passive: true });
-    window.addEventListener('resize', updateReadingProgress);
-    return () => {
-      window.removeEventListener('scroll', updateReadingProgress);
-      window.removeEventListener('resize', updateReadingProgress);
-    };
-  }, [selectedTopic?.id, contentLoading]);
   useEffect(() => {
     if (!selectedTopicBase || !course || lessonContent[selectedTopicBase.id]) return;
     const hasPersistedContent = ['concepts', 'steps', 'mathExamples', 'codeExamples', 'keyTakeaways', 'content']
@@ -1059,8 +1029,6 @@ export function CoursePage() {
   const next = selectedTopic ? topics[topics.findIndex((topic) => topic.id === selectedTopic.id) + 1] : undefined;
   const navigateTopic = (topic?: Topic) => {
     if (!topic) return;
-    setReadingProgress(0);
-    window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     setSelectedId(topic.id);
     const nextParams = new URLSearchParams(searchParams);
     nextParams.set('topic', topic.id);
@@ -1184,7 +1152,6 @@ export function CoursePage() {
   if (remote.loading) return <div className="page-content"><LoadingPanel text="Opening your learning workspace · " /></div>;
   if (remote.error || !course || !roadmap) return <div className="page-content"><InlineError error={remote.error || 'Course not found.'} onRetry={remote.reload} /></div>;
   return <div className={`page-content workspace-page ${tutorOpen ? '' : 'tutor-is-closed'}`}>
-    <div className="lesson-reading-progress" role="progressbar" aria-label="Page reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={readingProgress}><span style={{ width: `${readingProgress}%` }} /></div>
     <div className="workspace-header"><div><Link to="/app/courses" className="back-link"><ArrowLeft size={14} /> Your courses</Link><span className="eyebrow">A COURSE FROM YOUR ROADMAP</span><h1>{course.title}</h1><p>{course.description}</p></div><div className="workspace-header-progress"><div><span>COURSE PROGRESS</span><b>{remote.data.progressDetails?.percent ?? remote.data.progress ?? 0}%</b></div><ProgressBar value={remote.data.progressDetails?.percent ?? remote.data.progress ?? 0} /><small>{remote.data.progressDetails?.completedTopics ?? completed.filter((topicId: string) => topics.some((topic) => topic.id === topicId)).length} of {remote.data.progressDetails?.totalTopics ?? topics.length} topics · {remote.data.progressDetails?.completedModules ?? ' | '} of {remote.data.progressDetails?.totalModules ?? roadmap.phases.flatMap((phase) => phase.modules).length} modules complete</small></div></div>
     {(remote.data.progressDetails?.totalModules ?? roadmap.phases.flatMap((phase) => phase.modules).length) < 4 || (remote.data.progressDetails?.totalTopics ?? topics.length) < 12 ? <section className="outline-recovery" aria-live="polite"><div><span className="eyebrow">COURSE OUTLINE NEEDS MORE DETAIL</span><p>This saved course has fewer than 4 modules or 12 topics. PATHLY can expand it around your learning goal while keeping matching topic IDs, saved progress, and future schedule entries.</p>{expandError && <p className="outline-recovery-error" role="alert">{expandError}</p>}{expandMessage && <p className="outline-recovery-success" role="status">{expandMessage}</p>}</div><button className="button button-outline" onClick={() => void expandCourseOutline()} disabled={expandingOutline}>{expandingOutline ? <><LoaderCircle size={14} className="spin" /> Expanding outline?</> : <><RefreshCw size={14} /> Expand course outline</>}</button></section> : null}
     {expandError && (remote.data.progressDetails?.totalModules ?? roadmap.phases.flatMap((phase) => phase.modules).length) >= 4 && (remote.data.progressDetails?.totalTopics ?? topics.length) >= 12 && <InlineError error={expandError} />}
@@ -2105,32 +2072,12 @@ export function ProgressPage() {
   const reduceMotion = useReducedMotion();
   const { data, loading, error, reload } = useRemote<any>('/progress');
   const navigate = useNavigate();
-  const activityLast7 = useMemo(() => {
-    if (!data?.activity) return [];
-    const cutoff = new Date();
-    cutoff.setDate(cutoff.getDate() - 6);
-    const cutoffKey = cutoff.toISOString().slice(0, 10);
-    return data.activity.filter((item: any) => item._id >= cutoffKey);
-  }, [data?.activity]);
-  const weeklyTopics = activityLast7.reduce((sum: number, item: any) => sum + (Number(item.topics) || 0), 0);
-  const recentAttempts = (data?.attempts ?? []).slice(0, 5);
-  const reviewAttempts = recentAttempts.filter((attempt: any) => Number(attempt.score) < 70);
-  const strongestCourse = [...(data?.courseProgress ?? [])].sort((a: any, b: any) => b.progress - a.progress)[0];
-  const navigateToCourse = (courseId: string) => navigate(`/app/progress/courses/${courseId}`);
   return <div className="page-content progress-page">
     <PageHeader eyebrow="THE GROWTH YOU CAN SEE" title="Progress" description="A picture of what you've actually practiced, completed, and learned along the way." />
     {loading && <LoadingPanel text="Gathering your learning history · " />}
     {error && <InlineError error={error} onRetry={reload} />}
     {!loading && !error && <>
-      <div className="progress-summary"><MetricTile label="Completed topics" value={data.summary.completedTopics} detail={`of ${data.summary.totalTopics} topics across your courses`} icon={CheckCircle2} tone="mint" /><MetricTile label="Study time" value={`${data.summary.studyHours}h`} detail="counted from completed learning" icon={Clock3} tone="violet" /><MetricTile label="Learning streak" value={`${data.summary.streakDays} days`} detail="consecutive active days" icon={Flame} tone="gold" /><MetricTile label="Average test score" value={data.summary.averageTestScore === null ? '—' : `${data.summary.averageTestScore}%`} detail={`${data.attempts.length} saved attempts`} icon={Target} tone="pink" /></div>
-      <section className="gamification-panel" aria-label="Your learning rewards">
-        <div className="gamification-top"><div><span className="panel-overline">YOUR LEARNING JOURNEY</span><h2>Level up with every step</h2><p>Earn experience through completed topics, assessments and focused study.</p></div><div className="xp-total"><span>YOUR XP</span><strong>{data.gamification?.xp ?? 0} <small>XP</small></strong></div></div>
-        <div className="level-track"><div className="level-labels"><b>Level {data.gamification?.level ?? 1}</b><span>{data.gamification?.xpToNextLevel ?? 250} XP to next level</span></div><div className="level-progress"><span style={{ width: `${data.gamification?.levelProgress ?? 0}%` }} /></div></div>
-        <div className="challenge-card"><span className="challenge-icon">⚡</span><div className="challenge-copy"><span className="panel-overline">DAILY CHALLENGE</span><b>{data.gamification?.dailyChallenge?.title ?? 'Make progress today'}</b><small>{data.gamification?.dailyChallenge?.description ?? 'Complete one learning topic today.'}</small></div><span className={`challenge-status ${data.gamification?.dailyChallenge?.completed ? 'is-done' : ''}`}>{data.gamification?.dailyChallenge?.completed ? 'Completed ✓' : `${data.gamification?.dailyChallenge?.progress ?? 0}/1 done`}</span></div>
-        <div className="badge-heading"><div><span className="panel-overline">MILESTONES</span><h3>Achievement badges</h3></div><span>{data.gamification?.unlockedBadges ?? 0}/{data.gamification?.badges?.length ?? 6} unlocked</span></div>
-        <div className="badge-grid">{(data.gamification?.badges ?? []).map((badge: any) => <article className={`reward-badge ${badge.unlocked ? 'badge-unlocked' : 'badge-locked'}`} key={badge.id}><span className="reward-badge-icon">{badge.unlocked ? badge.icon : '🔒'}</span><div><b>{badge.title}</b><small>{badge.description}</small></div><span className="badge-state">{badge.unlocked ? 'Unlocked' : 'Locked'}</span></article>)}</div>
-      </section>
-      <section className="learning-insights" aria-label="Learning insights"><div className="insights-heading"><div><span className="panel-overline">YOUR LAST 7 DAYS</span><h2>Learning insights</h2><p>Small signals that help you decide what to do next.</p></div><span className="insights-badge"><Sparkles size={13} /> PERSONAL SUMMARY</span></div><div className="insights-grid"><article className="insight-card insight-violet"><span className="insight-icon"><ChartNoAxesCombined size={17} /></span><small>Topics completed</small><strong>{weeklyTopics}</strong><p>{weeklyTopics ? 'You made measurable progress this week.' : 'Complete a lesson to start building your weekly trend.'}</p></article><article className="insight-card insight-mint"><span className="insight-icon"><Award size={17} /></span><small>Most advanced course</small><strong className="insight-course-name">{strongestCourse?.title ?? 'Not available yet'}</strong><p>{strongestCourse ? `${strongestCourse.progress}% complete · ${strongestCourse.completedTopics} topics finished` : 'Save a roadmap to see course-level progress.'}</p>{strongestCourse && <button type="button" className="insight-action" onClick={() => navigateToCourse(strongestCourse.courseId)}>View course report <ArrowRight size={13} /></button>}</article><article className="insight-card insight-gold"><span className="insight-icon"><Lightbulb size={17} /></span><small>Suggested review</small><strong>{reviewAttempts.length ? `${reviewAttempts.length} test${reviewAttempts.length === 1 ? '' : 's'} to revisit` : 'Keep it up'}</strong><p>{reviewAttempts.length ? 'Recent scores below 70% may benefit from another lesson and practice attempt.' : recentAttempts.length ? 'Your recent attempts show no urgent review flags.' : 'Your first assessment will help identify topics to strengthen.'}</p>{reviewAttempts.length > 0 && <span className="insight-review-list">{reviewAttempts.slice(0, 2).map((attempt: any) => <span key={attempt._id}>{attempt.assessment?.title ?? 'Assessment'} · {attempt.score}%</span>)}</span>}</article></div></section>
+      <div className="progress-summary"><MetricTile label="Completed topics" value={data.summary.completedTopics} detail={`of ${data.summary.totalTopics} topics across your courses`} icon={CheckCircle2} tone="mint" /><MetricTile label="Study time" value={`${data.summary.studyHours}h`} detail="counted from completed learning" icon={Clock3} tone="violet" /><MetricTile label="Learning streak" value={`${data.summary.streakDays} days`} detail="consecutive active days" icon={Flame} tone="gold" /><MetricTile label="Average test score" value={data.summary.averageTestScore === null ? ' | ' : `${data.summary.averageTestScore}%`} detail={`${data.attempts.length} saved attempts`} icon={Target} tone="pink" /></div>
       <div className="progress-main-grid"><section className="progress-chart-panel"><div className="panel-heading"><div><span className="panel-overline">THE HABIT OF SHOWING UP</span><h2>Your learning activity</h2></div><span className="chart-period">LAST 30 DAYS</span></div>{data.activity.length ? <div className="progress-chart"><ResponsiveContainer width="100%" height="100%"><BarChart data={data.activity} margin={{ top: 12, right: 10, left: -20, bottom: 0 }}><CartesianGrid vertical={false} stroke="rgba(210,197,245,.09)" /><XAxis dataKey="_id" tickFormatter={(value: string) => new Date(`${value}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} stroke="#8f849f" tickLine={false} axisLine={false} fontSize={10} interval="preserveStartEnd" /><YAxis allowDecimals={false} stroke="#8f849f" tickLine={false} axisLine={false} fontSize={10} /><Tooltip contentStyle={{ background: '#252039', border: '1px solid rgba(200,177,255,.18)', borderRadius: 12, color: '#f5f1fa', fontSize: 12 }} formatter={(value) => [`${value} topics`, 'Completed']} /><Bar dataKey="topics" fill="#9b7bff" radius={[5, 5, 0, 0]} maxBarSize={28} isAnimationActive={!reduceMotion} animationDuration={1000} /></BarChart></ResponsiveContainer></div> : <EmptyState icon={ChartNoAxesCombined} title="Your story starts with a completed topic." description="When you complete a lesson, your real learning activity will appear here." />}</section><section className="streak-panel"><span className="streak-sun"><Flame size={21} /></span><span className="panel-overline">KEEP YOUR OWN PACE</span><strong>{data.summary.streakDays}</strong><b>{data.summary.streakDays === 1 ? 'active day' : 'active days'}</b><p>Your streak is calculated from recorded topic completions · not just opening the app.</p><Link to="/app/courses" className="text-link">Find your next step <ArrowRight size={14} /></Link></section></div>
       <section className="course-progress-section"><div className="section-title-row"><div><span className="panel-overline">ALL OF YOUR LEARNING PATHS</span><h2>Course progress</h2></div><Link to="/app/courses" className="text-link">Open courses <ArrowRight size={14} /></Link></div>{data.courseProgress.length ? <div className="progress-course-list">{data.courseProgress.map((course: any, index: number) => <button className="progress-course-row" key={course.courseId} onClick={() => navigate(`/app/progress/courses/${course.courseId}`)}><span className={`progress-course-index idx-${index % 3}`}>0{index + 1}</span><span className="progress-course-info"><b>{course.title}</b><small>{course.completedTopics} of {course.totalTopics} topics completed</small></span><ProgressBar value={course.progress} /><b className="progress-course-percent">{course.progress}%</b><ArrowRight size={15} /></button>)}</div> : <EmptyState icon={BookOpen} title="Your first course is waiting for a roadmap." description="A saved roadmap automatically creates a connected course." action={<Link to="/app/chat" className="button button-outline">Create a roadmap</Link>} />}</section>
       <section className="recent-learning-section"><div className="section-title-row"><div><span className="panel-overline">A RECORD OF THE LITTLE WINS</span><h2>Recent completions</h2></div></div>{data.recentCompletions.length ? <div className="completion-timeline">{data.recentCompletions.map((item: any) => <div className="completion-row" key={item._id}><span className="completion-tick"><Check size={13} /></span><div><b>Topic completed</b><small>{new Date(item.completedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}{item.minutesSpent ? ` · ${item.minutesSpent} minutes` : ''}</small></div><span className="completion-duration">{item.minutesSpent ? `${item.minutesSpent} min` : ''}</span></div>)}</div> : <p className="muted-copy">There is no completed learning activity yet. That's okay | everyone starts somewhere.</p>}</section>
@@ -2336,167 +2283,143 @@ export function NotificationCenter({ onClose }: { onClose: () => void }) {
   return <div className="notification-popover"><div className="notification-popover-head"><div><span className="panel-overline">YOUR LEARNING NOTICES</span><b>Notifications {unreadCount ? <i>{unreadCount}</i> : ''}</b></div><div>{!!unreadCount && <button className="text-button" onClick={() => void readAll()}>Mark all read</button>}<button className="icon-button" onClick={onClose} aria-label="Close notifications"><X size={16} /></button></div></div>{notice && <InlineError error={notice} />}{loading && <LoadingPanel text="Checking for updates · " />}{error && <InlineError error={error} onRetry={reload} />}{!loading && !error && !notifications.length && <div className="notification-empty"><Bell size={20} /><b>All quiet for now.</b><span>Learning milestones and test results will appear here.</span></div>}{!loading && !!notifications.length && <div className="notification-list">{notifications.map((notification) => <button className={`notification-item ${notification.readAt ? 'read' : ''}`} onClick={() => !notification.readAt && void markRead(notification._id)} key={notification._id}><span className={`notification-type type-${notification.kind}`}><Sparkles size={14} /></span><span><b>{notification.title}</b><small>{notification.body}</small><time>{new Date(notification.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time></span>{!notification.readAt && <i />}</button>)}</div>}</div>;
 }
 
+// Career expansion: verified job-board discovery, persistent AI interview sessions,
+// and a visual concept studio that complements roadmap lessons.
+const careerRoles = [
+  'Data Analyst', 'Data Scientist', 'Data Engineer', 'Python Developer', 'Java Developer',
+  'Frontend Developer', 'Full Stack Developer', 'Software Engineer', 'AI/ML Engineer',
+  'Business Analyst', 'Cloud Engineer', 'Cybersecurity Analyst', 'QA Engineer', 'Product Analyst'
+];
 
-export function CareerMentorPage() {
-  const [targetRole, setTargetRole] = useState('');
-  const [education, setEducation] = useState('');
-  const [experience, setExperience] = useState('');
-  const [currentLevel, setCurrentLevel] = useState<'beginner'|'intermediate'|'advanced'>('beginner');
-  const [skillsText, setSkillsText] = useState('');
-  const [interests, setInterests] = useState('');
-  const [assessment, setAssessment] = useState<any>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const submit = async (event: FormEvent) => {
-    event.preventDefault(); setBusy(true); setError(''); setAssessment(null);
-    try {
-      const response = await post<{ assessment: any }>('/career/mentor', {
-        targetRole, education, experience, currentLevel,
-        skills: skillsText.split(',').map((item) => item.trim()).filter(Boolean), interests
-      });
-      setAssessment(response.assessment);
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not create your career assessment.'); }
-    finally { setBusy(false); }
-  };
-  return <div className="page-content career-mentor-page">
-    <CareerRoleSuggestions />
-    <PageHeader eyebrow="YOUR NEXT CAREER MOVE" title="AI Career Mentor" description="Understand your current strengths, identify the skills to build, and turn your career goal into practical next steps." />
-    <div className="mentor-layout">
-      <form className="mentor-form" onSubmit={(event) => void submit(event)}>
-        <div className="mentor-form-heading"><span className="mentor-icon"><Sparkles size={20}/></span><div><h2>Build your career profile</h2><p>Share what you know today. PATHLY will create a focused assessment.</p></div></div>
-        <label>Target job role<input required minLength={2} maxLength={120} value={targetRole} onChange={(e) => setTargetRole(e.target.value)} list="pathly-it-role-suggestions" placeholder="e.g. Data Analyst" /></label>
-        <div className="mentor-fields-two"><label>Education<input value={education} onChange={(e) => setEducation(e.target.value)} maxLength={160} placeholder="e.g. BTech, Computer Science" /></label><label>Current level<select value={currentLevel} onChange={(e) => setCurrentLevel(e.target.value as any)}><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label></div>
-        <label>Skills you already have<input value={skillsText} onChange={(e) => setSkillsText(e.target.value)} placeholder="Python, Excel, SQL (comma separated)" /></label>
-        <label>Experience or projects<textarea rows={3} value={experience} onChange={(e) => setExperience(e.target.value)} maxLength={500} placeholder="Mention internships, coursework, projects or work experience." /></label>
-        <label>Career interests<textarea rows={2} value={interests} onChange={(e) => setInterests(e.target.value)} maxLength={500} placeholder="What kind of work do you enjoy?" /></label>
-        {error && <InlineError error={error} />}
-        <button className="button button-primary mentor-submit" disabled={busy}>{busy ? <><LoaderCircle className="spin" size={16}/> Analysing your profile…</> : <><Sparkles size={16}/> Generate career assessment</>}</button>
-        <p className="mentor-privacy">Your profile is sent to PATHLY's AI service to generate this assessment. It is not a hiring prediction.</p>
-      </form>
-      <section className="mentor-results">
-        {!assessment ? <div className="mentor-empty"><span><Target size={25}/></span><h2>Your career insights will appear here</h2><p>Complete your profile and generate an assessment to see your readiness overview, skill priorities, project ideas and interview practice.</p><div className="mentor-empty-points"><span><CheckCircle2 size={15}/> Strengths and skill gaps</span><span><CheckCircle2 size={15}/> Portfolio project ideas</span><span><CheckCircle2 size={15}/> Interview preparation</span></div></div> : <>
-          <div className="mentor-score-card"><div><span className="panel-overline">INDICATIVE CAREER READINESS</span><h2>{targetRole}</h2><p>{assessment.summary}</p></div><div className="mentor-score"><strong>{assessment.readinessScore}</strong><span>/ 100</span></div></div>
-          <section className="mentor-result-section"><div className="section-title-row"><div><span className="panel-overline">WHAT YOU CAN BUILD ON</span><h2>Your strengths</h2></div></div><div className="mentor-chip-list">{assessment.strengths.map((item: string, i: number) => <span key={i}><CheckCircle2 size={15}/>{item}</span>)}</div></section>
-          <section className="mentor-result-section"><span className="panel-overline">PRIORITY DEVELOPMENT AREAS</span><h2>Skill-gap analysis</h2><div className="mentor-gap-list">{assessment.skillGaps.map((gap: any, i: number) => <article className="mentor-gap" key={i}><div><b>{gap.skill}</b><span className={`mentor-priority priority-${gap.priority}`}>{gap.priority} priority</span></div><p>{gap.reason}</p><small><strong>Next action:</strong> {gap.action}</small></article>)}</div></section>
-          <section className="mentor-result-section"><span className="panel-overline">SHOW WHAT YOU CAN DO</span><h2>Recommended portfolio projects</h2><div className="mentor-project-grid">{assessment.projects.map((project: any, i: number) => <article className="mentor-project" key={i}><span>{project.difficulty}</span><h3>{project.title}</h3><p>{project.outcome}</p><small>{project.skills.join(' · ')}</small></article>)}</div></section>
-          <section className="mentor-result-section"><span className="panel-overline">PRACTICE BEFORE THE INTERVIEW</span><h2>Interview preparation</h2>{assessment.interviewQuestions.map((item: any, i: number) => <article className="mentor-interview" key={i}><b>{i+1}. {item.question}</b><p>{item.whatToCover}</p></article>)}</section>
-          <section className="mentor-result-section mentor-next-steps"><span className="panel-overline">YOUR ACTION PLAN</span><h2>Start with these steps</h2><ol>{assessment.nextSteps.map((step: string, i: number) => <li key={i}>{step}</li>)}</ol></section>
-          <p className="mentor-disclaimer">This is an AI-generated learning guide based on the information you provided. The readiness score is indicative, not a validated hiring assessment or guarantee of employment. Verify role requirements against current job descriptions.</p>
-        </>}
-      </section>
-    </div>
+export function JobsPage() {
+  const [role, setRole] = useState('Data Analyst');
+  const [location, setLocation] = useState('India');
+  const [mode, setMode] = useState('Any');
+  const [saved, setSaved] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem('pathly:saved-job-searches') || '[]'); } catch { return []; }
+  });
+  const toggleSaved = (value: string) => setSaved((current) => {
+    const next = current.includes(value) ? current.filter((item) => item !== value) : [...current, value];
+    localStorage.setItem('pathly:saved-job-searches', JSON.stringify(next));
+    return next;
+  });
+  const query = `${role} ${mode === 'Any' ? '' : mode} ${location}`.trim();
+  const encoded = encodeURIComponent(query);
+  const boards = [
+    { name: 'LinkedIn', note: 'Professional roles, internships and networking', url: `https://www.linkedin.com/jobs/search/?keywords=${encoded}` },
+    { name: 'Naukri', note: 'India-focused fresher and experienced openings', url: `https://www.naukri.com/${encodeURIComponent(role.toLowerCase().replace(/\s+/g, '-'))}-jobs${location.toLowerCase() === 'india' ? '' : `-in-${encodeURIComponent(location.toLowerCase())}`}` },
+    { name: 'Indeed', note: 'Company listings with location and job-type filters', url: `https://in.indeed.com/jobs?q=${encoded}` },
+    { name: 'Internshala', note: 'Internships and entry-level opportunities', url: `https://internshala.com/internships/${encodeURIComponent(role.toLowerCase().replace(/\s+/g, '-'))}-internship/` },
+    { name: 'Wellfound', note: 'Startup roles and early-career opportunities', url: `https://wellfound.com/role/${encodeURIComponent(role.toLowerCase().replace(/\s+/g, '-'))}` },
+    { name: 'Google Jobs', note: 'Broad job discovery across indexed employers', url: `https://www.google.com/search?q=${encoded}+jobs` }
+  ];
+  return <div className="page-stack career-page">
+    <PageHeader eyebrow="CAREER OPPORTUNITIES" title="Find your next opportunity" description="Search real openings on established job platforms. Pathly never invents vacancies or application links." />
+    <section className="career-search-panel">
+      <div className="career-search-grid">
+        <label>Role or skill<select value={role} onChange={(e) => setRole(e.target.value)}>{careerRoles.map((item) => <option key={item}>{item}</option>)}</select></label>
+        <label>Location<input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="City, state or country" /></label>
+        <label>Work preference<select value={mode} onChange={(e) => setMode(e.target.value)}><option>Any</option><option>Remote</option><option>Internship</option><option>Fresher</option><option>Full-time</option><option>Part-time</option></select></label>
+      </div>
+      <div className="career-search-actions"><span><Search size={16} /> Search across trusted job boards</span><span className="saved-count">{saved.length} saved searches</span></div>
+      <button className="button button-secondary" onClick={() => toggleSaved(query)}>{saved.includes(query) ? <Check size={16} /> : <Bookmark size={16} />}{saved.includes(query) ? 'Saved search' : 'Save this search'}</button>
+    </section>
+    <div className="section-heading-row"><div><span className="eyebrow">DISCOVERY SOURCES</span><h2>Explore live opportunities</h2></div><span className="muted-copy">Opens the platform's current results</span></div>
+    <div className="job-source-grid">{boards.map((board, index) => <article className="job-source-card" key={board.name}><div className="job-source-top"><span className="job-source-mark">{board.name.slice(0, 1)}</span><span className="source-index">0{index + 1}</span></div><h3>{board.name}</h3><p>{board.note}</p><a className="button button-primary" href={board.url} target="_blank" rel="noreferrer">View matching jobs <ArrowRight size={15} /></a></article>)}</div>
+    {saved.length > 0 && <section className="saved-searches"><h3>Saved searches</h3>{saved.map((item) => <button key={item} className="saved-search-chip" onClick={() => { const parts = item.split(' '); setRole(parts.slice(0, 2).join(' ')); }}>{item}<X size={13} onClick={(event) => { event.stopPropagation(); toggleSaved(item); }} /></button>)}</section>}
+    <div className="career-tip"><Lightbulb size={20} /><div><strong>Make your applications count</strong><p>Match your resume to the job description, verify the employer's official careers page, and never pay a recruiter to apply.</p></div></div>
   </div>;
 }
 
-
-export function MockInterviewPage() {
-  const [targetRole, setTargetRole] = useState('');
-  const [experienceLevel, setExperienceLevel] = useState<'student'|'entry'|'junior'|'mid'>('student');
-  const [interviewType, setInterviewType] = useState<'technical'|'behavioral'|'mixed'>('mixed');
-  const [focusSkills, setFocusSkills] = useState('');
-  const [interview, setInterview] = useState<any>(null);
-  const [index, setIndex] = useState(0);
+type InterviewStart = { interviewId: string; question: string; questionNumber: number; isComplete?: boolean };
+type SpeechRecognitionLike = { lang: string; interimResults: boolean; continuous: boolean; onresult: ((event: any) => void) | null; onerror: (() => void) | null; onend: (() => void) | null; start: () => void; stop: () => void };
+export function InterviewsPage() {
+  const [role, setRole] = useState('Data Analyst');
+  const [category, setCategory] = useState('Technical');
+  const [level, setLevel] = useState<'Beginner' | 'Intermediate' | 'Advanced'>('Beginner');
+  const [company, setCompany] = useState('General practice');
+  const [questionLimit, setQuestionLimit] = useState(10);
+  const [session, setSession] = useState<InterviewStart | null>(null);
   const [answer, setAnswer] = useState('');
-  const [feedback, setFeedback] = useState<any>(null);
+  const [feedback, setFeedback] = useState('');
   const [busy, setBusy] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [voiceError, setVoiceError] = useState('');
+  const speechRef = useRef<SpeechRecognitionLike | null>(null);
   const [error, setError] = useState('');
-  const [results, setResults] = useState<any[]>([]);
+  const [history, setHistory] = useState<Array<{ id: string; title: string; role: string; category: string; level: string; company?: string; completed?: boolean; questionCount: number; updatedAt: string }>>([]);
+  const refreshHistory = useCallback(() => api<{ interviews: typeof history }>('/interviews/history').then((result) => setHistory(result.interviews)).catch(() => undefined), []);
+  useEffect(() => { refreshHistory(); return () => speechRef.current?.stop(); }, [refreshHistory]);
   const start = async (event: FormEvent) => {
-    event.preventDefault(); setBusy(true); setError(''); setInterview(null); setResults([]); setFeedback(null); setIndex(0); setAnswer('');
-    try {
-      const response = await post<{ interview: any }>('/career/interview/start', { targetRole, experienceLevel, interviewType, focusSkills: focusSkills.split(',').map((v) => v.trim()).filter(Boolean) });
-      setInterview(response.interview);
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not start the interview.'); }
+    event.preventDefault(); setBusy(true); setError(''); setFeedback('');
+    try { setSession(await post<InterviewStart>('/interviews/start', { role, category, level, company, questionLimit })); setAnswer(''); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not start interview.'); }
     finally { setBusy(false); }
   };
-  const current = interview?.questions?.[index];
   const submitAnswer = async (event: FormEvent) => {
-    event.preventDefault(); if (!current || !answer.trim()) return;
+    event.preventDefault(); if (!session || !answer.trim()) return;
     setBusy(true); setError('');
     try {
-      const response = await post<{ feedback: any }>('/career/interview/evaluate', { targetRole, question: current.question, answer, evaluationFocus: current.evaluationFocus });
-      setFeedback(response.feedback); setResults((previous) => [...previous, { question: current.question, answer, feedback: response.feedback }]);
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not evaluate this answer.'); }
+      const result = await post<{ feedback: string; nextQuestion: string; questionNumber: number; isComplete: boolean }>(`/interviews/${session.interviewId}/answer`, { answer });
+      setFeedback(result.feedback);
+      setSession({ ...session, question: result.nextQuestion, questionNumber: result.questionNumber, isComplete: result.isComplete });
+      setAnswer(''); refreshHistory();
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not submit your answer.'); }
     finally { setBusy(false); }
   };
-  const next = () => { setIndex((value) => value + 1); setAnswer(''); setFeedback(null); };
-  const restart = () => { setInterview(null); setResults([]); setFeedback(null); setIndex(0); setAnswer(''); };
-  const average = results.length ? Math.round(results.reduce((sum, item) => sum + item.feedback.score, 0) / results.length) : 0;
-  return <div className="page-content mock-interview-page">
-    <CareerRoleSuggestions />
-    <PageHeader eyebrow="PRACTICE WITH PURPOSE" title="AI Mock Interview" description="Build interview confidence with role-specific questions, thoughtful feedback and practical answer improvements." />
-    {!interview ? <form className="mock-setup" onSubmit={(event) => void start(event)}>
-      <div className="mock-setup-intro"><span className="mock-icon"><ClipboardCheck size={22}/></span><div><h2>Set up your practice session</h2><p>Choose a role and interview style. PATHLY will prepare a focused practice round.</p></div></div>
-      <div className="mock-form-grid"><label>Target job role<input required minLength={2} maxLength={120} value={targetRole} onChange={(e) => setTargetRole(e.target.value)} list="pathly-it-role-suggestions" placeholder="e.g. Data Analyst"/></label><label>Your experience<select value={experienceLevel} onChange={(e) => setExperienceLevel(e.target.value as any)}><option value="student">Student / fresher</option><option value="entry">Entry level</option><option value="junior">Junior (1–2 years)</option><option value="mid">Mid-level (3–5 years)</option></select></label><label>Interview style<select value={interviewType} onChange={(e) => setInterviewType(e.target.value as any)}><option value="mixed">Mixed interview</option><option value="technical">Technical</option><option value="behavioral">Behavioral / HR</option></select></label><label>Focus skills <span className="mock-optional">(optional)</span><input value={focusSkills} onChange={(e) => setFocusSkills(e.target.value)} placeholder="SQL, Excel, communication"/></label></div>
-      {error && <InlineError error={error}/>}<button className="button button-primary" disabled={busy}>{busy ? <><LoaderCircle className="spin" size={16}/> Preparing questions…</> : <><Sparkles size={16}/> Start mock interview</>}</button><p className="mock-note">AI feedback is a practice aid, not a formal hiring evaluation. Avoid entering confidential personal or employer information.</p>
-    </form> : <div className="mock-session">
-      <div className="mock-session-top"><div><span className="panel-overline">{interview.title}</span><h2>{targetRole}</h2><p>{interview.guidance}</p></div><div className="mock-progress"><strong>{Math.min(index + (feedback ? 1 : 0), interview.questions.length)}<small> / {interview.questions.length}</small></strong><span>Questions reviewed</span></div></div>
-      {index >= interview.questions.length ? <section className="mock-complete"><span className="mock-icon"><Award size={25}/></span><h2>Practice round complete</h2><div className="mock-final-score">{average}<small>/100 average</small></div><p>You reviewed {results.length} answers. Use the feedback to refine your examples and practise again.</p><button className="button button-primary" onClick={restart}>Start another session</button></section> : <>
-        <div className="mock-question-meta"><span>QUESTION {index + 1} OF {interview.questions.length}</span><span>{current.category}</span><span>{current.difficulty}</span></div><article className="mock-question"><h2>{current.question}</h2><p><b>What this tests:</b> {current.evaluationFocus}</p></article>
-        {!feedback ? <form className="mock-answer-form" onSubmit={(event) => void submitAnswer(event)}><label htmlFor="mock-answer">Your answer</label><textarea id="mock-answer" rows={8} minLength={20} maxLength={5000} required value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Structure your response clearly. For experience-based questions, explain the situation, your action and the result…"/><div className="mock-answer-footer"><span>{answer.trim().length} characters · Minimum 20</span><button className="button button-primary" disabled={busy || answer.trim().length < 20}>{busy ? <><LoaderCircle className="spin" size={16}/> Reviewing answer…</> : 'Submit for feedback'}</button></div></form> : <section className="mock-feedback"><div className="mock-feedback-score"><strong>{feedback.score}</strong><span>/100</span><b>{feedback.verdict}</b></div><div><span className="panel-overline">AI FEEDBACK</span><p>{feedback.summary}</p></div><div className="mock-feedback-columns"><article><h3>What worked</h3><ul>{feedback.strengths.map((v: string, i: number) => <li key={i}>{v}</li>)}</ul></article><article><h3>Improve next time</h3><ul>{feedback.improvements.map((v: string, i: number) => <li key={i}>{v}</li>)}</ul></article></div><article className="mock-model-answer"><b>Example of a stronger answer</b><p>{feedback.improvedAnswer}</p></article><p className="mock-followup"><b>Possible follow-up:</b> {feedback.followUpQuestion}</p><button className="button button-primary" onClick={next}>{index + 1 === interview.questions.length ? 'View session summary' : 'Next question'} <ArrowRight size={16}/></button></section>}
-      </>}
-      {error && <InlineError error={error}/>}<button className="text-button mock-exit" onClick={restart}>End session and start over</button>
-    </div>}
+  const toggleVoice = () => {
+    if (listening) { speechRef.current?.stop(); setListening(false); return; }
+    const browser = window as any;
+    const Recognition = browser.SpeechRecognition || browser.webkitSpeechRecognition;
+    if (!Recognition) { setVoiceError('Voice typing is not supported in this browser. Try Chrome or Edge, or type your answer.'); return; }
+    setVoiceError('');
+    const recognition: SpeechRecognitionLike = new Recognition();
+    recognition.lang = 'en-IN'; recognition.interimResults = true; recognition.continuous = true;
+    recognition.onresult = (event) => {
+      const transcript = Array.from(event.results as ArrayLike<any>).map((item: any) => item[0]?.transcript ?? '').join(' ');
+      setAnswer((current) => current.trim() ? `${current.trim()} ${transcript}` : transcript);
+    };
+    recognition.onerror = () => { setListening(false); setVoiceError('Microphone access was interrupted. Check browser permissions and try again.'); };
+    recognition.onend = () => setListening(false);
+    speechRef.current = recognition;
+    try { recognition.start(); setListening(true); } catch { setVoiceError('Could not start voice typing. Please try again.'); }
+  };
+  return <div className="page-stack career-page">
+    <PageHeader eyebrow="AI INTERVIEW LAB" title="Practise before it matters" description="Prepare for real interview formats with company-focused questions, voice answers and a complete practice session." />
+    {!session ? <div className="interview-layout">
+      <form className="interview-setup-card" onSubmit={start}><span className="eyebrow">NEW PRACTICE SESSION</span><h2>Set up your interview</h2>
+        <label>Target role<select value={role} onChange={(e) => setRole(e.target.value)}>{careerRoles.map((item) => <option key={item}>{item}</option>)}</select></label>
+        <label>Interview type<select value={category} onChange={(e) => setCategory(e.target.value)}>{['Technical', 'HR and behavioral', 'SQL and databases', 'Python coding', 'Data analytics', 'Aptitude', 'System design'].map((item) => <option key={item}>{item}</option>)}</select></label>
+        <label>Company preparation<select value={company} onChange={(e) => setCompany(e.target.value)}>{['General practice', 'TCS', 'Infosys', 'Wipro', 'Accenture', 'Deloitte', 'Amazon', 'Google', 'Microsoft', 'Flipkart', 'Startup interview'].map((item) => <option key={item}>{item}</option>)}</select></label>
+        <label>Difficulty<select value={level} onChange={(e) => setLevel(e.target.value as typeof level)}>{['Beginner', 'Intermediate', 'Advanced'].map((item) => <option key={item}>{item}</option>)}</select></label>
+        <label>Interview length<select value={questionLimit} onChange={(e) => setQuestionLimit(Number(e.target.value))}><option value={5}>5 questions · Quick practice</option><option value={10}>10 questions · Standard</option><option value={15}>15 questions · Deep practice</option></select></label>
+        {error && <InlineError error={error} />}<button className="button button-primary button-large" disabled={busy}>{busy ? 'Preparing your interviewer…' : 'Start AI interview'} <ArrowRight size={16} /></button>
+      </form>
+      <aside className="interview-benefits"><div className="interview-orbit"><Mic size={30} /><Sparkles size={16} /></div><h2>A practice room that adapts</h2><p>Answer in your own words. Pathly AI reviews clarity, correctness and structure, then asks a relevant follow-up.</p><ul><li><CheckCircle2 size={16} /> Company-aware practice prompts</li><li><CheckCircle2 size={16} /> Voice typing or written answers</li><li><CheckCircle2 size={16} /> 5, 10 or 15 question sessions</li><li><CheckCircle2 size={16} /> Feedback and saved history</li></ul><small>Company preparation is based on public role expectations, not leaked or guaranteed interview questions. AI feedback is guidance, not a hiring decision.</small></aside>
+    </div> : <section className="live-interview-card"><div className="interview-live-head"><div><span className="eyebrow">LIVE PRACTICE · QUESTION {Math.min(session.questionNumber, questionLimit)} OF {questionLimit}</span><h2>{role} · {company}</h2></div><button className="button button-quiet" onClick={() => { speechRef.current?.stop(); setSession(null); setFeedback(''); setListening(false); refreshHistory(); }}>End session</button></div>
+      {!session.isComplete && <div className="interview-question"><span>YOUR QUESTION</span><p>{session.question}</p></div>}
+      {feedback && <div className="interview-feedback"><strong><Sparkles size={16} /> AI feedback on your last answer</strong><p>{feedback}</p></div>}
+      {!session.isComplete ? <form onSubmit={submitAnswer}><label htmlFor="interview-answer">Your answer</label><textarea id="interview-answer" rows={6} value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Structure your response, explain your reasoning and include an example…" /><div className="interview-answer-footer"><span>{answer.trim().length} characters · Be clear and specific</span><div className="interview-actions"><button type="button" className={`button ${listening ? 'button-primary' : 'button-secondary'}`} onClick={toggleVoice}><Mic size={15} />{listening ? 'Stop voice typing' : 'Answer by voice'}</button><button className="button button-primary" disabled={busy || !answer.trim()}>{busy ? 'Reviewing answer…' : 'Submit answer'} <ArrowRight size={15} /></button></div></div>{voiceError && <p className="voice-error">{voiceError}</p>}</form> : <div className="interview-complete"><CheckCircle2 size={28} /><div><h3>Interview practice completed</h3><p>You completed {questionLimit} questions. Review your feedback above and practise again to improve your answers.</p></div><button className="button button-primary" onClick={() => { setSession(null); setFeedback(''); refreshHistory(); }}>View interview history</button></div>}
+      {error && <InlineError error={error} />}
+    </section>}
+    <section className="interview-history"><div className="section-heading-row"><div><span className="eyebrow">YOUR PRACTICE</span><h2>Recent sessions</h2></div></div>{history.length ? history.slice(0, 6).map((item) => <div className="history-row" key={item.id}><div><strong>{item.role} · {item.category}{item.company && item.company !== 'General practice' ? ` · ${item.company}` : ''}</strong><span>{item.level} · {item.questionCount} responses · {new Date(item.updatedAt).toLocaleDateString()}</span></div><CheckCircle2 size={18} /></div>) : <p className="muted-copy">Your completed practice sessions will appear here.</p>}</section>
   </div>;
 }
 
-
-export function ResumeAnalyzerPage() {
-  const [file, setFile] = useState<File | null>(null);
-  const [targetRole, setTargetRole] = useState('');
-  const [jobDescription, setJobDescription] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [analysis, setAnalysis] = useState<any>(null);
-  const [dragging, setDragging] = useState(false);
-  const chooseFile = (candidate?: File) => {
-    setError(''); setAnalysis(null);
-    if (!candidate) return;
-    if (candidate.type !== 'application/pdf' || !candidate.name.toLowerCase().endsWith('.pdf')) { setFile(null); setError('Please select a PDF resume.'); return; }
-    if (candidate.size > 5 * 1024 * 1024) { setFile(null); setError('Your PDF must be 5 MB or smaller.'); return; }
-    setFile(candidate);
-  };
-  const analyze = async (event: FormEvent) => {
-    event.preventDefault(); if (!file || targetRole.trim().length < 2) return;
-    setBusy(true); setError(''); setAnalysis(null);
-    try {
-      const data = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(',')[1] ?? ''); reader.onerror = () => reject(new Error('Could not read this PDF.')); reader.readAsDataURL(file); });
-      const response = await post<{ analysis: any }>('/career/resume/analyze', { fileName: file.name, mimeType: 'application/pdf', fileData: data, targetRole: targetRole.trim(), jobDescription: jobDescription.trim() });
-      setAnalysis(response.analysis);
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not analyse this resume.'); }
-    finally { setBusy(false); }
-  };
-  return <div className="page-content resume-analyzer-page">
-    <CareerRoleSuggestions />
-    <PageHeader eyebrow="CAREER DOCUMENT INTELLIGENCE" title="AI Resume Analyzer" description="Get evidence-based feedback on your resume, tailored to the role you want." />
-    <form className="resume-analyzer-layout" onSubmit={(event) => void analyze(event)}>
-      <section className="resume-upload-card">
-        <div className="resume-card-heading"><span className="resume-icon"><FileText size={21}/></span><div><h2>Review your resume</h2><p>Upload a PDF and tell PATHLY what role you are targeting.</p></div></div>
-        <label className={`resume-dropzone${dragging ? ' is-dragging' : ''}`} onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={(e) => { e.preventDefault(); setDragging(false); chooseFile(e.dataTransfer.files[0]); }}>
-          <input type="file" accept="application/pdf,.pdf" onChange={(e) => chooseFile(e.target.files?.[0])}/>
-          <UploadCloud size={30}/><strong>{file ? file.name : 'Drop your PDF resume here'}</strong><span>{file ? `${(file.size / 1024 / 1024).toFixed(2)} MB · Ready to review` : 'or click to browse · PDF only · Maximum 5 MB'}</span>
-          {file && <button type="button" className="text-button resume-remove" onClick={(e) => { e.preventDefault(); setFile(null); setAnalysis(null); }}>Remove file</button>}
-        </label>
-        <label className="resume-field">Target job role<input required minLength={2} maxLength={120} value={targetRole} onChange={(e) => setTargetRole(e.target.value)} list="pathly-it-role-suggestions" placeholder="e.g. Data Analyst, Frontend Developer"/></label>
-        <label className="resume-field">Job description <span>(optional)</span><textarea rows={5} maxLength={5000} value={jobDescription} onChange={(e) => setJobDescription(e.target.value)} placeholder="Paste a job description to compare your resume against its requirements…"/></label>
-        {error && <InlineError error={error}/>}<button className="button button-primary resume-submit" disabled={busy || !file || targetRole.trim().length < 2}>{busy ? <><LoaderCircle className="spin" size={16}/> Reviewing resume…</> : <><Sparkles size={16}/> Analyse my resume</>}</button>
-        <p className="resume-privacy">Your PDF is sent to PATHLY's secured backend for AI review. Do not upload documents containing information you do not want processed. Review the feedback before making changes.</p>
-      </section>
-      <section className="resume-results-card">
-        {!analysis ? <div className="resume-empty"><span className="resume-empty-icon"><FileText size={26}/></span><h2>Your resume insights will appear here</h2><p>PATHLY will review role alignment, evidence, skills, clarity and structure, then suggest practical improvements.</p><div className="resume-empty-list"><span>✓ Role-specific review</span><span>✓ Strengths and improvement priorities</span><span>✓ Suggested keywords and action plan</span></div></div> : <div className="resume-results">
-          <div className="resume-score-banner"><div><span className="panel-overline">RESUME REVIEW · {analysis.targetRole}</span><h2>{analysis.candidateSummary}</h2></div><div className="resume-score"><strong>{analysis.overallScore}</strong><span>/100</span></div></div>
-          <section><h3>Score breakdown</h3><div className="resume-score-grid">{analysis.scoreBreakdown.map((item: any, i: number) => <article key={i}><div><b>{item.category}</b><strong>{item.score}/100</strong></div><p>{item.explanation}</p><div className="resume-meter"><i style={{width:`${item.score}%`}}/></div></article>)}</div></section>
-          <section><h3>Skills detected</h3><div className="resume-skill-chips">{analysis.detectedSkills.length ? analysis.detectedSkills.map((skill: string) => <span key={skill}>{skill}</span>) : <p>No clear skills could be extracted. Check PDF readability.</p>}</div></section>
-          <section><h3>What is already working</h3><ul className="resume-bullet-list">{analysis.strengths.map((item: string, i: number) => <li key={i}>{item}</li>)}</ul></section>
-          <section><h3>Priority improvements</h3><div className="resume-improvements">{analysis.improvements.map((item: any, i: number) => <article key={i}><div><b>{item.issue}</b><span className={`resume-priority ${item.priority}`}>{item.priority} priority</span></div><p>{item.recommendation}</p></article>)}</div></section>
-          <section><h3>Keywords to verify</h3><p className="resume-muted">Only include these when they accurately describe your experience.</p><div className="resume-skill-chips">{analysis.missingKeywords.map((item: string) => <span key={item}>{item}</span>)}</div></section>
-          {analysis.rewriteExamples.length > 0 && <section><h3>Example rewrites</h3>{analysis.rewriteExamples.map((item: any, i: number) => <article className="resume-rewrite" key={i}><b>{item.section}</b><p>{item.originalConcern}</p><blockquote>{item.improvedExample}</blockquote></article>)}</section>}
-          <section><h3>Project ideas</h3><ul className="resume-bullet-list">{analysis.projectSuggestions.map((item: string, i: number) => <li key={i}>{item}</li>)}</ul></section>
-          <section><h3>Your action plan</h3><ol className="resume-action-list">{analysis.actionPlan.map((item: string, i: number) => <li key={i}>{item}</li>)}</ol></section>
-          {analysis.caveats?.length > 0 && <section className="resume-caveats"><h3>Review notes</h3><ul>{analysis.caveats.map((item: string, i: number) => <li key={i}>{item}</li>)}</ul></section>}
-          <p className="resume-disclaimer">This AI review is guidance, not an official ATS score or a prediction of hiring outcomes. Verify every suggestion and never add skills or achievements you cannot support.</p>
-        </div>}
-      </section>
-    </form>
+const visualLessons = [
+  { title: 'SQL JOINs', category: 'DATABASES', intro: 'Combine rows from related tables using matching keys.', steps: ['Customers table', 'Match customer_id', 'Orders table', 'Combined result'], detail: 'An INNER JOIN keeps only rows with a match in both tables. A LEFT JOIN keeps every row from the left table and fills missing matches with NULL.', example: 'SELECT c.name, o.total\nFROM customers c\nINNER JOIN orders o ON c.id = o.customer_id;' },
+  { title: 'Python OOP', category: 'PROGRAMMING', intro: 'Model real-world entities with classes and objects.', steps: ['Class blueprint', 'Create object', 'Store attributes', 'Call methods'], detail: 'A class defines data and behaviour. An object is one concrete instance created from that class. self refers to the current instance.', example: 'class Dog:\n    def __init__(self, name):\n        self.name = name\n\npet = Dog("Rex")\nprint(pet.name)' },
+  { title: 'Excel Pivot Tables', category: 'DATA ANALYSIS', intro: 'Summarise thousands of rows without writing formulas.', steps: ['Raw records', 'Choose fields', 'Group and aggregate', 'Insight summary'], detail: 'Place a category in Rows, a measure in Values, and optional filters in Filters. Change Sum to Count or Average when the question requires it.', example: 'Rows: Region\nValues: Sum of Sales\nFilter: Year = 2026' },
+  { title: 'Statistics: correlation', category: 'STATISTICS', intro: 'Measure how two numeric variables move together.', steps: ['Collect paired data', 'Plot a scatter chart', 'Calculate correlation', 'Interpret direction and strength'], detail: 'Correlation ranges from -1 to +1. Positive means variables tend to rise together; negative means one tends to fall as the other rises. Correlation does not prove causation.', example: 'r = +0.82  → strong positive association\nr = -0.65  → moderate negative association\nr ≈ 0     → little linear association' }
+];
+export function LearningStudioPage() {
+  const [active, setActive] = useState(0);
+  const [revealed, setRevealed] = useState(false);
+  const lesson = visualLessons[active];
+  return <div className="page-stack career-page">
+    <PageHeader eyebrow="VISUAL LEARNING STUDIO" title="See how concepts work" description="Short visual explanations, practical examples and quick checks to turn abstract topics into usable skills." />
+    <div className="visual-lesson-tabs">{visualLessons.map((item, index) => <button className={active === index ? 'active' : ''} key={item.title} onClick={() => { setActive(index); setRevealed(false); }}>{item.title}</button>)}</div>
+    <section className="visual-lesson-card"><div className="visual-lesson-copy"><span className="eyebrow">{lesson.category}</span><h2>{lesson.title}</h2><p>{lesson.intro}</p><div className="concept-flow">{lesson.steps.map((step, index) => <div className="concept-step" key={step}><span>{String(index + 1).padStart(2, '0')}</span><strong>{step}</strong>{index < lesson.steps.length - 1 && <ArrowRight size={17} />}</div>)}</div><div className="concept-explanation"><Lightbulb size={19} /><p>{lesson.detail}</p></div><button className="button button-primary" onClick={() => setRevealed((value) => !value)}>{revealed ? 'Hide practical example' : 'Show practical example'} <ArrowDown size={15} /></button>{revealed && <pre className="lesson-code"><code>{lesson.example}</code></pre>}</div><aside className="visual-side-card"><div className="visual-side-icon"><BookOpen size={26} /></div><span className="eyebrow">LEARN → APPLY → CHECK</span><h3>Make knowledge practical</h3><p>Connect the concept to a task you might face at work or in an interview.</p><div className="learning-loop"><span>Understand</span><ArrowRight size={14} /><span>Practise</span><ArrowRight size={14} /><span>Apply</span></div><small>Continue with your roadmap lessons to track completion and progress.</small><Link className="button button-secondary" to="/app/courses">Open my courses <ArrowRight size={15} /></Link></aside></section>
+    <div className="career-tip"><Target size={20} /><div><strong>Learning tip</strong><p>After reading a concept, close the explanation and try to teach it aloud in your own words. Then solve one practical problem.</p></div></div>
   </div>;
 }
