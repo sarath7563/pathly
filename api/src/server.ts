@@ -7,12 +7,8 @@ import session from 'express-session';
 import MongoStore from 'connect-mongo';
 import cors from 'cors';
 import mongoose from 'mongoose';
-import * as helmetModule from 'helmet';
-import * as rateLimitModule from 'express-rate-limit';
-
-const helmet = helmetModule.default;
-const rateLimit = rateLimitModule.default;
-
+import helmet from 'helmet';
+import { rateLimit } from 'express-rate-limit';
 dotenv.config({ path: resolve(dirname(fileURLToPath(import.meta.url)), '../../.env') });
 
 const port = Number(process.env.PORT || 4000);
